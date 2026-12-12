@@ -120,3 +120,36 @@ records:
       - name: uninstall
         result: pass
         note: No report after Uninstall().
+  - appVersion: 0.4.0
+    date: 2026-12-12
+    firmware:
+      name: RDK-B
+      version: 2026Q1
+      build: rdk-generic-broadband-image-armefi64-rdk-broadband-20261210003214
+      architecture: arm64
+      target: emulated
+    executionEnvironment: default (dsm, Dobby)
+    evidence:
+      tier: reproduced
+      harness: https://github.com/ispx-limited/cpe-labs
+      procedure: https://github.com/cpecontainers/app-template/blob/main/docs/testing.md
+    result: pass
+    measured:
+      # Resident memory, read to the nearest kilobyte.
+      memoryBytes: 344000
+    checks:
+      - name: install
+        result: pass
+        note: Installed by InstallDU() from a bundle made by rdkb/bundle.sh with the settings.
+      - name: resolver
+        result: pass
+        note: With the gateway's resolv.conf bound in, DNS answered 6 of 6 a window.
+      - name: ping-socket
+        result: pass
+        note: ICMP round trips answered 6 of 6 a window.
+      - name: wan-egress-http
+        result: pass
+        note: A report a window at a receiver outside the gateway.
+      - name: uninstall
+        result: pass
+        note: The process stopped and no report followed.
