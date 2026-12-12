@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.0](https://github.com/cpecontainers/app-sample-probe/compare/v0.3.0...v0.4.0) (2026-12-12)
+
+
+### Added
+
+* every release carries RDK-B bundles for arm64 and armv7 ([#15](https://github.com/cpecontainers/app-sample-probe/issues/15)) ([347edcf](https://github.com/cpecontainers/app-sample-probe/commit/347edcfe56d0b1ec957f2c3cc20be32c6363fc75))
+
 ## [0.3.0](https://github.com/cpecontainers/app-sample-probe/compare/v0.2.1...v0.3.0) (2026-12-12)
 
 
