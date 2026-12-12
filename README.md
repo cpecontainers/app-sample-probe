@@ -79,6 +79,32 @@ What a gateway gives an app, and the installs that fail without saying
 so, are in the template's
 [gateway notes](https://github.com/cpecontainers/app-template/blob/main/docs/gateways.md).
 
+### On RDK-B
+
+RDK-B's software module manager fetches a tar of an OCI bundle over
+HTTP, and an install passes the app no settings: they are in the bundle.
+To change a setting, make a bundle around the released binary with
+[`rdkb/bundle.sh`](rdkb/bundle.sh), which needs `jq`:
+
+```bash
+rdkb/bundle.sh probe-aarch64-unknown-linux-musl arm64 probe.tar \
+  PROBE_HOST=<host> \
+  PROBE_COLLECTOR_URL=http://<user>:<password>@<collector>/reports
+```
+
+Serve it from a host whose name has a dot in it, then:
+
+```
+Device.SoftwareModules.InstallDU(
+  URL="http://<host>/probe.tar",
+  UUID="<a UUID>",
+  ExecutionEnvRef="default")
+```
+
+The bundle shares the gateway's network and its resolver, so the probe
+measures from the gateway itself and may open a ping socket: ICMP works
+here and on no other firmware.
+
 ## Where it has run
 
 `compatibility.yaml` holds the same results as records, which the
@@ -90,7 +116,7 @@ what was seen at a receiver outside the gateway.
 |---|---|---|
 | prplOS 5.2.1 `r0+32319-24d86c7a82`, x86-64 | The image by its `-amd64` tag, by `InstallDU()` | DNS 6 of 6 and TCP 6 of 6 a window. Back by itself 55 seconds after a reboot. No report after `Uninstall()`. No ICMP: the container may not open a ping socket. Needs `NetworkConfig` with `Lan` and `Wan`. |
 | OpenWrt 24.10.8 `r29233-443ec4032a` with the iopsys TR-181 stack (swmodd, crun), x86-64 | The image, by `InstallDU()`, pulled from `ghcr.io` | DNS 6 of 6 and TCP 6 of 6 a window. Back by itself after a reboot. No report after `Uninstall()`. No ICMP. Two things to know, below. |
-| RDK-B 2026Q1 reference image (dsm, Dobby), arm64 | An OCI bundle tar around the arm64 binary, fetched over HTTP | DNS 6 of 6 and ICMP 6 of 6 a window: the bundle shares the gateway's network and may open a ping socket. No report after `Uninstall()`. **Did not start after a reboot**: the execution unit stayed `Idle` until it was set `Active`. |
+| RDK-B 2026Q1 reference image (dsm, Dobby), arm64 | A bundle made by `rdkb/bundle.sh` around the arm64 binary, fetched over HTTP | DNS 6 of 6 and ICMP 6 of 6 a window: the bundle shares the gateway's network and may open a ping socket. No report after `Uninstall()`. **Did not start after a reboot**: the execution unit stayed `Idle` until it was set `Active`. |
 
 On that OpenWrt build:
 
@@ -101,11 +127,6 @@ On that OpenWrt build:
 - The container has no `/etc/resolv.conf`. The probe falls back to its
   default gateway, which is the gateway's DNS forwarder there. Release
   0.1.0 did not, and needed `PROBE_RESOLVER`.
-
-RDK-B takes no image and no install-time settings: the settings are the
-`env` of the bundle's `config.json`, so a bundle is built per
-configuration. A bundle is `config.json` and `rootfs/usr/bin/probe` in a
-tar; this repository does not build one yet.
 
 The prplOS run, made on release 0.1.0, is also in
 [`compatibility.yaml`](compatibility.yaml), the form the cpecontainers
@@ -135,6 +156,10 @@ Each architecture's image is also tagged by itself, `<version>-amd64`,
 cannot read a multi-architecture image. `images-by-architecture.txt` on
 the release lists them by digest, and each is signed.
 
+Each release also carries `probe-rdkb-arm64.tar` and
+`probe-rdkb-armv7.tar`, for RDK-B, which pulls no image: OCI bundles
+around the same binaries, in the same `SHA256SUMS` and attestations.
+
 ```bash
 gh attestation verify probe-aarch64-unknown-linux-musl --repo cpecontainers/app-sample-probe
 cosign verify ghcr.io/cpecontainers/app-sample-probe@sha256:<digest> \
@@ -153,7 +178,8 @@ cosign verify ghcr.io/cpecontainers/app-sample-probe@sha256:<digest> \
   credentials cross the network in the clear.
 - IPv6 has been run on a workstation and not on gateway firmware; the
   harnesses have no IPv6 WAN.
-- No package for RDK-B is built or released.
+- The armv7 RDK-B bundle has not been run. The template's has, as a
+  32-bit process on the 64-bit reference image.
 - Settings are read at start. Changing one is a reinstall.
 - A resolver with a link-local IPv6 address in `resolv.conf` is not
   used.
