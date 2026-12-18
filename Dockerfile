@@ -3,7 +3,7 @@
 # Static musl builds for every target architecture, cross-compiled on the
 # build host with cargo-zigbuild, then a scratch image per platform:
 #
-#   docker buildx build --platform linux/arm/v7,linux/arm64,linux/amd64,linux/mips64 -t probe .
+#   docker buildx build --platform linux/arm/v7,linux/arm64,linux/amd64,linux/mips64,linux/mips -t probe .
 #   docker build --target binaries -o out .     # just the binaries
 #   docker build --target test-mips64 .         # the tests, run as mips64
 FROM --platform=$BUILDPLATFORM rust:1.94-slim-bookworm AS build
@@ -24,6 +24,14 @@ RUN rustup toolchain install "$MIPS64_NIGHTLY" --profile minimal --component rus
     && chmod +x /usr/local/bin/zcc-mips64
 ENV CARGO_TARGET_MIPS64_UNKNOWN_LINUX_MUSLABI64_LINKER=zcc-mips64 \
     CARGO_TARGET_MIPS64_UNKNOWN_LINUX_MUSLABI64_RUSTFLAGS="-C target-feature=+crt-static -C link-self-contained=no"
+# linux/mips (big-endian, o32) is tier 3 the same way, and shares the
+# pinned nightly above for the same libc reason. musl o32 is soft-float,
+# so zig is told -msoft-float to match the target's float ABI, otherwise
+# the final link fails on a hard-float/soft-float mismatch.
+RUN printf '#!/bin/sh\nexec python3 -m ziglang cc -target mips-linux-musl -msoft-float "$@"\n' >/usr/local/bin/zcc-mips \
+    && chmod +x /usr/local/bin/zcc-mips
+ENV CARGO_TARGET_MIPS_UNKNOWN_LINUX_MUSL_LINKER=zcc-mips \
+    CARGO_TARGET_MIPS_UNKNOWN_LINUX_MUSL_RUSTFLAGS="-C target-feature=+crt-static -C link-self-contained=no"
 WORKDIR /src
 COPY Cargo.toml Cargo.lock ./
 COPY src src
@@ -35,6 +43,9 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
       cp "target/$t/release/probe" "/out/probe-$t"; \
     done; \
     t=mips64-unknown-linux-muslabi64; \
+    cargo "+$MIPS64_NIGHTLY" build --locked --release --target "$t" -Zbuild-std=std,panic_abort; \
+    cp "target/$t/release/probe" "/out/probe-$t"; \
+    t=mips-unknown-linux-musl; \
     cargo "+$MIPS64_NIGHTLY" build --locked --release --target "$t" -Zbuild-std=std,panic_abort; \
     cp "target/$t/release/probe" "/out/probe-$t"; \
     ls -l /out
@@ -59,6 +70,7 @@ RUN case "$TARGETARCH$TARGETVARIANT" in \
       arm64) t=aarch64-unknown-linux-musl ;; \
       armv7) t=armv7-unknown-linux-musleabihf ;; \
       mips64) t=mips64-unknown-linux-muslabi64 ;; \
+      mips) t=mips-unknown-linux-musl ;; \
       *) echo "unsupported $TARGETARCH$TARGETVARIANT" >&2; exit 1 ;; \
     esac; cp "/out/probe-$t" /probe
 
