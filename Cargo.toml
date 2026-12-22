@@ -7,6 +7,7 @@ description = "A DNS and reachability probe for broadband gateways"
 publish = false
 
 [dependencies]
+usp = { git = "https://github.com/cpecontainers/usp", tag = "v0.5.0" }
 libc = "0.2"
 
 # Size first. A gateway's app container can be as small as a few megabytes
